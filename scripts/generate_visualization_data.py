@@ -1,20 +1,18 @@
-#!/usr/bin/env python3
-"""Genera el conjunto de datos agregado para las visualizaciones interactivas."""
+"""Build the static dashboard dataset from harmonized survey responses."""
 
 from __future__ import annotations
 
 import csv
 import json
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
 csv.field_size_limit(10**9)
 
-ROOT = Path(__file__).resolve().parent
-INPUT_CSV = ROOT / "datos" / "survey_results_public_combined.csv"
-OUTPUT_JS = Path(__file__).resolve().parent / "visualization-data.js"
+ROOT = Path(__file__).resolve().parents[1]
+INPUT_CSV = ROOT / "data" / "survey_results_public_combined.csv"
+OUTPUT_JS = ROOT / "visualization-data.js"
 
 LANGUAGES = [
     "JavaScript",
@@ -152,7 +150,7 @@ def normalize_remote(raw: str | None) -> str | None:
         return None
     if value in REMOTE_MAP:
         return REMOTE_MAP[value]
-    if value.startswith("Hybrid") or value.startswith("Your choice"):
+    if value.startswith(("Hybrid", "Your choice")):
         return "Híbrido"
     return None
 
@@ -206,7 +204,7 @@ def normalize_age(raw: str | None) -> str | None:
 def quantile(sorted_values: list[float], q: float) -> float:
     """Calcula un cuantil lineal a partir de valores ya ordenados."""
     if not sorted_values:
-        raise ValueError("No hay valores")
+        raise ValueError("No values available")
     if len(sorted_values) == 1:
         return sorted_values[0]
     pos = (len(sorted_values) - 1) * q
@@ -265,6 +263,10 @@ def build_dataset() -> dict:
 
     with INPUT_CSV.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
+        if "SurveyYear" not in (reader.fieldnames or []):
+            raise ValueError(
+                "Missing SurveyYear. Run git lfs pull and merge_surveys.py first."
+            )
         for row in reader:
             year = int(row["SurveyYear"])
             years_seen.add(year)
@@ -274,7 +276,9 @@ def build_dataset() -> dict:
                 if not raw:
                     continue
                 spec["base"][year] += 1
-                raw_tokens = [token.strip() for token in raw.split(";") if token.strip()]
+                raw_tokens = [
+                    token.strip() for token in raw.split(";") if token.strip()
+                ]
                 normalizer = spec.get("normalizer")
                 parts = (
                     {normalizer(token) for token in raw_tokens}
@@ -529,7 +533,6 @@ def build_dataset() -> dict:
 
     return {
         "meta": {
-            "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
             "sourceFile": INPUT_CSV.name,
             "years": years,
             "salaryNotes": "2025 usa YearsCode como aproximación al no existir YearsCodePro.",
@@ -566,12 +569,10 @@ def main() -> None:
     dataset = build_dataset()
     payload = json.dumps(dataset, ensure_ascii=False, separators=(",", ":"))
     OUTPUT_JS.write_text(
-        "// Datos de la encuesta para la visualización.\n"
-        "// Archivo generado por generar_datos_visualizacion.py.\n"
         f"window.SURVEY_VIZ_DATA = {payload};\n",
         encoding="utf-8",
     )
-    print(f"Datos generados en: {OUTPUT_JS}")
+    print(f"Generated {OUTPUT_JS}")
 
 
 if __name__ == "__main__":

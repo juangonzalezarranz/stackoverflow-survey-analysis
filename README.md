@@ -21,3 +21,5 @@ Para ejecutar el proyecto localmente, sigue estos pasos:
    ```bash
    python -m http.server 8000
    ```
+
+[Reproduce the survey analysis and review data terms](PIPELINE.md)

@@ -1,37 +1,13 @@
+"""Combine annual survey responses, schemas and column availability in data/."""
+
 from __future__ import annotations
 
-"""Combina las encuestas anuales de Stack Overflow en CSV unificados.
-
-Por qué existe este script
---------------------------
-Cada edición anual tiene su propia evolución de esquema: muchas preguntas se
-comparten, pero algunas columnas se renombran, añaden o eliminan entre años.
-Este script realiza una unión robusta para preservar todas las columnas
-disponibles y registrar el año original de cada respuesta.
-
-Entradas esperadas por directorio anual
----------------------------------------
-- stack-overflow-developer-survey-YYYY/survey_results_public.csv
-- stack-overflow-developer-survey-YYYY/survey_results_schema.csv (opcional)
-
-Salidas generadas en el mismo directorio que este script
---------------------------------------------------------
-- survey_results_public_combined.csv
-    Unión de todas las respuestas y columnas, más SurveyYear.
-- survey_results_schema_combined.csv
-    Tabla de metadatos normalizada con SurveyYear, Variable, QuestionText.
-- survey_columns_presence_by_year.csv
-    Matriz tipo diccionario que indica si cada columna existe por año.
-
-Uso
----
-python3 merge_stackoverflow_surveys.py
-"""
-
-from pathlib import Path
 import re
+from pathlib import Path
 
 import pandas as pd
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 
 YEAR_DIR_PATTERN = re.compile(r"stack-overflow-developer-survey-(\d{4})$")
@@ -90,7 +66,9 @@ def detect_valid_aliases(surveys: list[tuple[int, Path]]) -> dict[str, str]:
     return valid_aliases
 
 
-def read_public_results(csv_path: Path, year: int, column_aliases: dict[str, str]) -> pd.DataFrame:
+def read_public_results(
+    csv_path: Path, year: int, column_aliases: dict[str, str]
+) -> pd.DataFrame:
     """Lee un CSV público y etiqueta cada fila con el año de encuesta.
 
     Notas:
@@ -114,7 +92,9 @@ def read_public_results(csv_path: Path, year: int, column_aliases: dict[str, str
     return df
 
 
-def normalize_schema(schema_path: Path, year: int, column_aliases: dict[str, str]) -> pd.DataFrame:
+def normalize_schema(
+    schema_path: Path, year: int, column_aliases: dict[str, str]
+) -> pd.DataFrame:
     """Normaliza variantes del esquema a una estructura común de 3 columnas.
 
     Diferentes años usan formatos distintos:
@@ -159,24 +139,40 @@ def build_column_presence(public_by_year: dict[int, pd.DataFrame]) -> pd.DataFra
     - Una columna por año, con valores "yes" o "no"
     """
     years = sorted(public_by_year)
-    all_columns = sorted({col for df in public_by_year.values() for col in df.columns if col != "SurveyYear"})
+    all_columns = sorted(
+        {
+            col
+            for df in public_by_year.values()
+            for col in df.columns
+            if col != "SurveyYear"
+        }
+    )
 
     presence = pd.DataFrame({"Column": all_columns})
     for year in years:
         year_columns = set(public_by_year[year].columns)
-        presence[str(year)] = ["yes" if col in year_columns else "no" for col in all_columns]
+        presence[str(year)] = [
+            "yes" if col in year_columns else "no" for col in all_columns
+        ]
 
     return presence
 
 
 def main() -> None:
     """Ejecuta la combinación completa y escribe los CSV consolidados."""
-    base_dir = Path(__file__).resolve().parent
+    base_dir = DATA_DIR
     surveys = find_survey_directories(base_dir)
 
     if not surveys:
-        raise FileNotFoundError("No se encontraron carpetas stack-overflow-developer-survey-YYYY.")
+        raise FileNotFoundError("No annual survey directories found under data/")
 
+    for _, folder in surveys:
+        path = folder / "survey_results_public.csv"
+        with path.open("rb") as stream:
+            if stream.readline().startswith(
+                b"version https://git-lfs.github.com/spec/"
+            ):
+                raise ValueError(f"{path} is an LFS pointer. Run git lfs pull first.")
     valid_aliases = detect_valid_aliases(surveys)
 
     public_frames: list[pd.DataFrame] = []
@@ -187,10 +183,6 @@ def main() -> None:
         public_csv = folder / "survey_results_public.csv"
         schema_csv = folder / "survey_results_schema.csv"
 
-        if not public_csv.exists():
-            print(f"[AVISO] {year}: falta survey_results_public.csv, se omite este año.")
-            continue
-
         public_df = read_public_results(public_csv, year, valid_aliases)
         public_frames.append(public_df)
         public_by_year[year] = public_df
@@ -198,10 +190,7 @@ def main() -> None:
         if schema_csv.exists():
             schema_frames.append(normalize_schema(schema_csv, year, valid_aliases))
         else:
-            print(f"[AVISO] {year}: falta survey_results_schema.csv.")
-
-    if not public_frames:
-        raise RuntimeError("No se pudieron cargar resultados públicos de ninguna edición.")
+            print(f"[Warning] {year}: missing survey_results_schema.csv.")
 
     # La concatenación tipo unión preserva toda columna observada en algún año.
     combined_public = pd.concat(public_frames, ignore_index=True, sort=False)
@@ -217,17 +206,11 @@ def main() -> None:
     presence_output = base_dir / "survey_columns_presence_by_year.csv"
     presence.to_csv(presence_output, index=False)
 
-    print(f"Ediciones detectadas: {[year for year, _ in surveys]}")
-    if valid_aliases:
-        print(f"Aliases aplicados ({len(valid_aliases)}): {sorted(valid_aliases.items())}")
-    else:
-        print("Aliases aplicados (0): no se detectaron pares equivalentes presentes en los datos.")
-    print(f"Filas totales combinadas: {len(combined_public):,}")
-    print(f"Columnas totales combinadas: {combined_public.shape[1]}")
-    print(f"Archivo generado: {public_output.name}")
-    if schema_frames:
-        print("Archivo generado: survey_results_schema_combined.csv")
-    print("Archivo generado: survey_columns_presence_by_year.csv")
+    print(f"Survey years: {sorted(public_by_year)}")
+    print(f"Column aliases: {sorted(valid_aliases.items())}")
+    print(
+        f"Combined {len(combined_public):,} rows and {combined_public.shape[1]} columns in {public_output}"
+    )
 
 
 if __name__ == "__main__":
