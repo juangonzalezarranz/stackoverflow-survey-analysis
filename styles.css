@@ -1,11 +1,10 @@
-/* Estilos principales de la narrativa y de las visualizaciones. */
 :root {
   --bg: #f5f1e8;
   --bg-2: #eef3f4;
   --panel: rgba(255, 255, 255, 0.82);
   --panel-border: rgba(20, 33, 61, 0.1);
   --text: #16233b;
-  --muted: #5c6578;
+  --muted: #495569;
   --accent: #385b88;
   --cancelled: #d85d5d;
   --kept: #4a9b91;
@@ -54,7 +53,7 @@ a {
 .page {
   width: min(1180px, calc(100vw - 32px));
   margin: 0 auto;
-  padding: 28px 0 64px;
+  padding: 28px 0 120px;
 }
 
 .hero {
@@ -271,9 +270,6 @@ h1 {
   flex-wrap: wrap;
 }
 
-.controls-sin-margen {
-  margin: 0;
-}
 
 .controls label {
   font-size: 0.82rem;
@@ -473,7 +469,6 @@ svg {
   width: 28px;
   height: 28px;
   font-size: 0.75rem;
-  opacity: 0.6;
   transition: opacity 280ms ease;
 }
 
@@ -557,14 +552,14 @@ svg {
 
 @media (max-width: 960px) {
   .scene-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 700px) {
   .page {
     width: min(100vw - 18px, 1180px);
-    padding-top: 12px;
+    padding: 12px 0 16px;
   }
 
   .hero,
@@ -591,11 +586,42 @@ svg {
   }
 
   .scene-carousel-nav {
-    bottom: 16px;
-    left: 50%;
-    right: auto;
-    width: calc(100vw - 32px);
-    max-width: 100%;
-    transform: translateX(-50%);
+    position: static;
+    width: fit-content;
+    margin: 0 auto 24px;
+    transform: none;
+    animation: none;
+  }
+}
+
+.controls label {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+}
+
+select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+svg .legend {
+  font-size: 12px;
+}
+
+:focus-visible {
+  outline: 3px solid #163f78;
+  outline-offset: 3px;
+}
+
+@media (max-width: 400px) {
+  .scene-carousel-nav {
+    padding-inline: 4px;
+  }
+
+  .scene-carousel-row,
+  .scene-carousel-pages {
+    gap: 3px;
+    margin: 0;
   }
 }

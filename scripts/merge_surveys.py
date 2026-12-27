@@ -12,8 +12,7 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 YEAR_DIR_PATTERN = re.compile(r"stack-overflow-developer-survey-(\d{4})$")
 
-# Posibles armonizaciones entre nombres antiguos (principalmente 2020) y nuevos.
-# Solo aplicamos aliases presentes en los datos observados.
+# Map legacy columns only when both names occur in the surveys.
 CANDIDATE_COLUMN_ALIASES: dict[str, str] = {
     "LanguageWorkedWith": "LanguageHaveWorkedWith",
     "LanguageDesireNextYear": "LanguageWantToWorkWith",
@@ -31,10 +30,7 @@ CANDIDATE_COLUMN_ALIASES: dict[str, str] = {
 
 
 def find_survey_directories(base_dir: Path) -> list[tuple[int, Path]]:
-    """Devuelve las carpetas de encuesta stack-overflow-developer-survey-YYYY.
-
-    El resultado se ordena por año para mantener un procesamiento determinista.
-    """
+    """List annual folders in chronological order."""
     found: list[tuple[int, Path]] = []
     for child in base_dir.iterdir():
         if not child.is_dir():
@@ -46,10 +42,7 @@ def find_survey_directories(base_dir: Path) -> list[tuple[int, Path]]:
 
 
 def detect_valid_aliases(surveys: list[tuple[int, Path]]) -> dict[str, str]:
-    """Devuelve solo los aliases que existen en los CSV públicos observados.
-
-    Exigimos que ambas columnas aparezcan en algún año antes de aplicar el alias.
-    """
+    """Apply aliases only if both names occur in observed survey headers."""
     observed_columns: set[str] = set()
     for _, folder in surveys:
         public_csv = folder / "survey_results_public.csv"
@@ -69,12 +62,7 @@ def detect_valid_aliases(surveys: list[tuple[int, Path]]) -> dict[str, str]:
 def read_public_results(
     csv_path: Path, year: int, column_aliases: dict[str, str]
 ) -> pd.DataFrame:
-    """Lee un CSV público y etiqueta cada fila con el año de encuesta.
-
-    Notas:
-    - `dtype="string"` mantiene consistencia entre tipos mixtos.
-    - SurveyYear se inserta como primera columna para facilitar filtros.
-    """
+    """Tag each response with its year and fill missing values from legacy columns."""
     df = pd.read_csv(csv_path, dtype="string", low_memory=False)
 
     for old_name, new_name in column_aliases.items():
@@ -95,15 +83,7 @@ def read_public_results(
 def normalize_schema(
     schema_path: Path, year: int, column_aliases: dict[str, str]
 ) -> pd.DataFrame:
-    """Normaliza variantes del esquema a una estructura común de 3 columnas.
-
-    Diferentes años usan formatos distintos:
-    - estilo 2020: Column, QuestionText
-    - estilo 2021+: qname, question
-    - respaldo: primeras dos columnas disponibles si el formato es inesperado
-
-    Devuelve un DataFrame con columnas: SurveyYear, Variable, QuestionText.
-    """
+    """Normalize annual schema variants to year, variable and question text."""
     schema_df = pd.read_csv(schema_path, dtype="string", low_memory=False)
 
     if {"Column", "QuestionText"}.issubset(schema_df.columns):
@@ -132,12 +112,7 @@ def normalize_schema(
 
 
 def build_column_presence(public_by_year: dict[int, pd.DataFrame]) -> pd.DataFrame:
-    """Construye una matriz de disponibilidad de columnas por año.
-
-    Formato de salida:
-    - Una fila por variable (excluyendo SurveyYear)
-    - Una columna por año, con valores "yes" o "no"
-    """
+    """Record which columns occur in each survey year."""
     years = sorted(public_by_year)
     all_columns = sorted(
         {
@@ -159,7 +134,7 @@ def build_column_presence(public_by_year: dict[int, pd.DataFrame]) -> pd.DataFra
 
 
 def main() -> None:
-    """Ejecuta la combinación completa y escribe los CSV consolidados."""
+    """Write the combined responses, schemas and column availability."""
     base_dir = DATA_DIR
     surveys = find_survey_directories(base_dir)
 
@@ -192,7 +167,7 @@ def main() -> None:
         else:
             print(f"[Warning] {year}: missing survey_results_schema.csv.")
 
-    # La concatenación tipo unión preserva toda columna observada en algún año.
+    # Keep the union of columns across years.
     combined_public = pd.concat(public_frames, ignore_index=True, sort=False)
     public_output = base_dir / "survey_results_public_combined.csv"
     combined_public.to_csv(public_output, index=False)
