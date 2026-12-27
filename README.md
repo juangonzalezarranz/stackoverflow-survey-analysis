@@ -72,6 +72,7 @@ From the checkout root, use Git LFS and Python 3.12. Allow about 1.55 GB of
 LFS downloads and several GB of free disk space and memory.
 
 ```sh
+git lfs install --local
 git lfs pull
 git lfs fsck
 python3 -m venv .venv
