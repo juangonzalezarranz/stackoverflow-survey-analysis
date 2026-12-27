@@ -16,7 +16,10 @@ async function smoke() {
     await page.route("https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js", route =>
       route.fulfill({ path: path.resolve(require.resolve("d3"), "../../dist/d3.min.js") })
     );
-    await page.goto("http://127.0.0.1:8000/");
+    await page.goto(process.env.DASHBOARD_URL || "http://127.0.0.1:8000/");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.deepEqual(await page.locator("#tech-family-select option").allTextContents(),
+      ["Languages", "Databases", "Frameworks"]);
     const data = await page.evaluate(() => window.SURVEY_VIZ_DATA);
     assert.deepEqual(data.meta.years, [2020, 2021, 2022, 2023, 2024, 2025]);
     assert.deepEqual(data.insights, {
@@ -49,8 +52,16 @@ async function smoke() {
     await readChart("circle", 2020);
     await change("tech-family", { index: 1 }, "circle", 2020);
     await change("tech-highlight", "PostgreSQL", "circle", 2020);
-    await navigate(2);
+    await change("tech-family", "Frameworks", "circle", 2020);
+    await page.focus("#tech-highlight-select");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(350);
+    assert.ok(await page.isVisible("#scene-1.is-visible"));
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForSelector("#scene-2.is-visible h2:focus");
     await readChart(".layer rect", 2022);
+    assert.match(await page.locator("#work-ai-chart title").first().textContent(), /n = [\d,]+/);
     await change("work-ai-metric", "aiUsage", ".layer rect", 2023);
     await change("work-ai-metric", "aiSentiment", ".layer rect", 2023);
     await navigate(3);
@@ -61,6 +72,7 @@ async function smoke() {
     await readChart("circle", 2020);
     await change("salary-country", "United States", "circle", 2020);
     await change("salary-scale", "log", "circle", 2020);
+    assert.match(await page.locator("#salary-chart title").first().textContent(), /Median: \$[\d,]+/);
     await navigate(5);
     assert.ok(await page.isDisabled("#nextScene"));
     await navigate(4, "#prevScene");

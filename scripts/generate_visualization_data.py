@@ -54,19 +54,19 @@ FRAMEWORK_ALIASES = {
 }
 
 REMOTE_MAP = {
-    "Fully remote": "Remoto",
-    "Remote": "Remoto",
-    "Full in-person": "Presencial",
-    "In-person": "Presencial",
+    "Fully remote": "Remote",
+    "Remote": "Remote",
+    "Full in-person": "In-person",
+    "In-person": "In-person",
 }
 
 AI_SENTIMENT_MAP = {
-    "Very favorable": "Muy favorable",
+    "Very favorable": "Very favorable",
     "Favorable": "Favorable",
-    "Indifferent": "Indiferente",
-    "Unfavorable": "Desfavorable",
-    "Very unfavorable": "Muy desfavorable",
-    "Unsure": "No sabe",
+    "Indifferent": "Indifferent",
+    "Unfavorable": "Unfavorable",
+    "Very unfavorable": "Very unfavorable",
+    "Unsure": "Unsure",
 }
 
 COUNTRY_ALIASES = {
@@ -75,15 +75,15 @@ COUNTRY_ALIASES = {
 }
 
 EXPERIENCE_BANDS = [
-    ("0-2 años", 0, 2),
-    ("3-5 años", 3, 5),
-    ("6-9 años", 6, 9),
-    ("10-14 años", 10, 14),
-    ("15+ años", 15, 200),
+    ("0-2 years", 0, 2),
+    ("3-5 years", 3, 5),
+    ("6-9 years", 6, 9),
+    ("10-14 years", 10, 14),
+    ("15+ years", 15, 200),
 ]
 
 AGE_BANDS = [
-    ("Menos de 18", 0, 17),
+    ("Under 18", 0, 17),
     ("18-24", 18, 24),
     ("25-34", 25, 34),
     ("35-44", 35, 44),
@@ -93,7 +93,7 @@ AGE_BANDS = [
 ]
 
 AGE_TEXT_MAP = {
-    "Under 18 years old": "Menos de 18",
+    "Under 18 years old": "Under 18",
     "18-24 years old": "18-24",
     "25-34 years old": "25-34",
     "35-44 years old": "35-44",
@@ -104,7 +104,7 @@ AGE_TEXT_MAP = {
 
 
 def parse_float(text: str | None) -> float | None:
-    """Convierte texto a float, devolviendo None si no es válido."""
+    """Parse a number or return None for invalid input."""
     if text is None:
         return None
     value = text.strip().replace(",", "")
@@ -117,7 +117,7 @@ def parse_float(text: str | None) -> float | None:
 
 
 def parse_years(raw: str | None) -> float | None:
-    """Normaliza años de experiencia expresados como texto."""
+    """Convert survey experience labels to years."""
     if raw is None:
         return None
     value = raw.strip()
@@ -134,7 +134,7 @@ def parse_years(raw: str | None) -> float | None:
 
 
 def experience_band(exp_years: float) -> str | None:
-    """Devuelve el tramo de experiencia correspondiente."""
+    """Find the experience band for a number of years."""
     for label, min_years, max_years in EXPERIENCE_BANDS:
         if min_years <= exp_years <= max_years:
             return label
@@ -142,7 +142,7 @@ def experience_band(exp_years: float) -> str | None:
 
 
 def normalize_remote(raw: str | None) -> str | None:
-    """Normaliza modalidades de trabajo remoto a etiquetas en español."""
+    """Group remote work answers by arrangement."""
     if raw is None:
         return None
     value = raw.strip()
@@ -151,12 +151,12 @@ def normalize_remote(raw: str | None) -> str | None:
     if value in REMOTE_MAP:
         return REMOTE_MAP[value]
     if value.startswith(("Hybrid", "Your choice")):
-        return "Híbrido"
+        return "Hybrid"
     return None
 
 
 def normalize_ai_usage(raw: str | None) -> str | None:
-    """Normaliza respuestas sobre uso de IA a categorías en español."""
+    """Group AI answers by current and planned use."""
     if raw is None:
         return None
     value = raw.strip()
@@ -164,28 +164,28 @@ def normalize_ai_usage(raw: str | None) -> str | None:
         return None
     lower = value.lower()
     if lower.startswith("yes"):
-        return "Usa IA"
+        return "Uses AI"
     if "don't plan" in lower:
-        return "No y no planea usar IA"
+        return "No plans to use AI"
     if "plan to soon" in lower:
-        return "No pero planea usar IA"
+        return "Plans to use AI"
     return None
 
 
 def normalize_country(raw: str | None) -> str:
-    """Limpia y normaliza el nombre del país."""
-    value = (raw or "").strip() or "Sin país declarado"
+    """Normalize country names."""
+    value = (raw or "").strip() or "Country unspecified"
     return COUNTRY_ALIASES.get(value, value)
 
 
 def normalize_framework_token(raw: str) -> str:
-    """Unifica aliases de frameworks para evitar duplicados."""
+    """Merge equivalent framework names."""
     value = raw.strip()
     return FRAMEWORK_ALIASES.get(value, value)
 
 
 def normalize_age(raw: str | None) -> str | None:
-    """Convierte la edad declarada a los tramos definidos."""
+    """Map numeric ages and survey labels to age bands."""
     value = (raw or "").strip()
     if not value or value == "Prefer not to say":
         return None
@@ -202,7 +202,7 @@ def normalize_age(raw: str | None) -> str | None:
 
 
 def quantile(sorted_values: list[float], q: float) -> float:
-    """Calcula un cuantil lineal a partir de valores ya ordenados."""
+    """Interpolate a quantile from sorted values."""
     if not sorted_values:
         raise ValueError("No values available")
     if len(sorted_values) == 1:
@@ -215,17 +215,17 @@ def quantile(sorted_values: list[float], q: float) -> float:
 
 
 def build_dataset() -> dict:
-    """Construye el dataset agregado consumido por la visualización."""
+    """Aggregate survey responses for the dashboard."""
     years_seen: set[int] = set()
 
     tech_specs = {
-        "Lenguajes": {
+        "Languages": {
             "column": "LanguageHaveWorkedWith",
             "items": LANGUAGES,
             "counts": {item: Counter() for item in LANGUAGES},
             "base": Counter(),
         },
-        "Bases de datos": {
+        "Databases": {
             "column": "DatabaseHaveWorkedWith",
             "items": DATABASES,
             "counts": {item: Counter() for item in DATABASES},
@@ -318,7 +318,7 @@ def build_dataset() -> dict:
                 career_exp_base[year] += 1
                 if year >= 2023 and ai_usage:
                     ai_experience_base[year][band] += 1
-                    if ai_usage == "Usa IA":
+                    if ai_usage == "Uses AI":
                         ai_experience_counts[year][band] += 1
 
             salary = parse_float(row.get("ConvertedCompYearly")) or parse_float(
@@ -357,7 +357,7 @@ def build_dataset() -> dict:
     remote_records = []
     for year in sorted(remote_counts):
         base = remote_base[year]
-        for mode in ["Remoto", "Híbrido", "Presencial"]:
+        for mode in ["Remote", "Hybrid", "In-person"]:
             count = remote_counts[year][mode]
             remote_records.append(
                 {
@@ -373,9 +373,9 @@ def build_dataset() -> dict:
     for year in sorted(ai_usage_counts):
         base = ai_usage_base[year]
         for status in [
-            "Usa IA",
-            "No pero planea usar IA",
-            "No y no planea usar IA",
+            "Uses AI",
+            "Plans to use AI",
+            "No plans to use AI",
         ]:
             count = ai_usage_counts[year][status]
             ai_usage_records.append(
@@ -389,12 +389,12 @@ def build_dataset() -> dict:
             )
 
     ai_sentiment_order = [
-        "Muy favorable",
+        "Very favorable",
         "Favorable",
-        "Indiferente",
-        "Desfavorable",
-        "Muy desfavorable",
-        "No sabe",
+        "Indifferent",
+        "Unfavorable",
+        "Very unfavorable",
+        "Unsure",
     ]
     ai_sentiment_records = []
     for year in sorted(ai_sentiment_counts):
@@ -414,7 +414,7 @@ def build_dataset() -> dict:
     selected_countries = [
         country
         for country, _ in salary_country_counts.most_common(8)
-        if country != "Sin país declarado"
+        if country != "Country unspecified"
     ]
     salary_country_options = ["Global", *selected_countries]
 
@@ -447,7 +447,7 @@ def build_dataset() -> dict:
             count = career_age_counts[year][band]
             career_records.append(
                 {
-                    "metric": "Edad",
+                    "metric": "Age",
                     "year": year,
                     "band": band,
                     "count": count,
@@ -460,7 +460,7 @@ def build_dataset() -> dict:
             count = career_exp_counts[year][band]
             career_records.append(
                 {
-                    "metric": "Experiencia profesional",
+                    "metric": "Professional experience",
                     "year": year,
                     "band": band,
                     "count": count,
@@ -495,11 +495,11 @@ def build_dataset() -> dict:
             (
                 find_share(
                     tech_records,
-                    {"family": "Lenguajes", "technology": "Python", "year": 2025},
+                    {"family": "Languages", "technology": "Python", "year": 2025},
                 )
                 - find_share(
                     tech_records,
-                    {"family": "Lenguajes", "technology": "Python", "year": 2020},
+                    {"family": "Languages", "technology": "Python", "year": 2020},
                 )
             )
             * 100,
@@ -510,24 +510,24 @@ def build_dataset() -> dict:
                 find_share(
                     tech_records,
                     {
-                        "family": "Bases de datos",
+                        "family": "Databases",
                         "technology": "PostgreSQL",
                         "year": 2025,
                     },
                 )
                 - find_share(
                     tech_records,
-                    {"family": "Bases de datos", "technology": "MySQL", "year": 2025},
+                    {"family": "Databases", "technology": "MySQL", "year": 2025},
                 )
             )
             * 100,
             1,
         ),
         "remoteShare2025": round(
-            find_share(remote_records, {"year": 2025, "mode": "Remoto"}) * 100, 1
+            find_share(remote_records, {"year": 2025, "mode": "Remote"}) * 100, 1
         ),
         "aiUsageShare2025": round(
-            find_share(ai_usage_records, {"year": 2025, "status": "Usa IA"}) * 100, 1
+            find_share(ai_usage_records, {"year": 2025, "status": "Uses AI"}) * 100, 1
         ),
     }
 
@@ -535,18 +535,18 @@ def build_dataset() -> dict:
         "meta": {
             "sourceFile": INPUT_CSV.name,
             "years": years,
-            "salaryNotes": "2025 usa YearsCode como aproximación al no existir YearsCodePro.",
+            "salaryNotes": "In 2025, YearsCode substitutes for the unavailable YearsCodePro.",
         },
         "tech": {
             "families": [
-                {"name": "Lenguajes", "technologies": LANGUAGES},
-                {"name": "Bases de datos", "technologies": DATABASES},
+                {"name": "Languages", "technologies": LANGUAGES},
+                {"name": "Databases", "technologies": DATABASES},
                 {"name": "Frameworks", "technologies": FRAMEWORKS},
             ],
             "records": tech_records,
         },
         "career": {
-            "metrics": ["Edad", "Experiencia profesional"],
+            "metrics": ["Age", "Professional experience"],
             "ageBands": age_labels,
             "experienceBands": experience_labels,
             "records": career_records,
@@ -565,7 +565,7 @@ def build_dataset() -> dict:
 
 
 def main() -> None:
-    """Genera el archivo JS con el dataset agregado."""
+    """Write the aggregate JavaScript file."""
     dataset = build_dataset()
     payload = json.dumps(dataset, ensure_ascii=False, separators=(",", ":"))
     OUTPUT_JS.write_text(

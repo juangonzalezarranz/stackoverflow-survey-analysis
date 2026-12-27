@@ -1,18 +1,15 @@
-import { crearControladorNavegacion } from "./navigation.js";
+import { createNavigation } from "./navigation.js";
 
-/**
- * Orquesta controles, estado y renderizado de la visualización interactiva.
- */
 
 const data = window.SURVEY_VIZ_DATA;
 
 if (!data) {
-  throw new Error("No se encontró SURVEY_VIZ_DATA.");
+  throw new Error("SURVEY_VIZ_DATA is missing.");
 }
 
 const fmtPct = d3.format(".1%");
 const fmtYear = d3.format("d");
-const fmtUsd = new Intl.NumberFormat("es-ES", {
+const fmtUsd = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
@@ -43,53 +40,48 @@ const state = {
 };
 
 const techColors = d3.scaleOrdinal()
-  .range(["#0072B2", "#E69F00", "#009E73", "#D55E00", "#CC79A7", "#56B4E9", "#6F4E37", "#F0A202", "#2E8B57", "#8A2BE2"]);
+  .range(["#0072B2", "#a66b00", "#00795a", "#bd4c00", "#a74379", "#007e90", "#6F4E37", "#783ac3", "#2E8B57", "#8A2BE2"]);
 
 const workColors = {
   remote: {
-    Remoto: "#0072B2",
-    "Híbrido": "#E69F00",
-    Presencial: "#D55E00",
+    Remote: "#0072B2",
+    "Hybrid": "#a66b00",
+    "In-person": "#bd4c00",
   },
   aiUsage: {
-    "Usa IA": "#009E73",
-    "No pero planea usar IA": "#0072B2",
-    "No y no planea usar IA": "#D55E00",
+    "Uses AI": "#00795a",
+    "Plans to use AI": "#0072B2",
+    "No plans to use AI": "#bd4c00",
   },
   aiSentiment: {
-    "Muy favorable": "#1b9e77",
-    Favorable: "#66c2a5",
-    Indiferente: "#8c8c8c",
-    Desfavorable: "#fc8d62",
-    "Muy desfavorable": "#d7301f",
-    "No sabe": "#9ecae1",
+    "Very favorable": "#005846",
+    Favorable: "#388974",
+    Indifferent: "#8c8c8c",
+    Unfavorable: "#bf653d",
+    "Very unfavorable": "#d7301f",
+    "Unsure": "#47799b",
   },
 };
 
 const careerColors = d3.scaleOrdinal()
-  .range(["#1d4ed8", "#16a34a", "#db2777", "#ea580c", "#7c3aed", "#0f766e", "#b91c1c"]);
+  .range(["#1d4ed8", "#14853d", "#db2777", "#c44a08", "#7c3aed", "#0f766e", "#b91c1c"]);
 
-/**
- * Renderiza las tarjetas de indicadores clave en la escena final.
- *
- * @returns {void} No devuelve valor.
- */
 function renderInsightCards() {
   const cards = [
     {
-      label: "Subida de Python (2020→2025)",
+      label: "Change in Python use (2020→2025)",
       value: `${data.insights.pythonRisePctPoints > 0 ? "+" : ""}${data.insights.pythonRisePctPoints} pp`,
     },
     {
-      label: "Ventaja PostgreSQL sobre MySQL (2025)",
+      label: "PostgreSQL lead over MySQL (2025)",
       value: `${data.insights.postgresVsMySql2025 > 0 ? "+" : ""}${data.insights.postgresVsMySql2025} pp`,
     },
     {
-      label: "Trabajo remoto en 2025",
+      label: "Remote work in 2025",
       value: `${data.insights.remoteShare2025}%`,
     },
     {
-      label: "Personas que ya usan IA (2025)",
+      label: "AI use (2025)",
       value: `${data.insights.aiUsageShare2025}%`,
     },
   ];
@@ -106,11 +98,6 @@ function renderInsightCards() {
     .join("");
 }
 
-/**
- * Inicializa selectores y listeners de la interfaz.
- *
- * @returns {void} No devuelve valor.
- */
 function initControls() {
   techFamilySelect.innerHTML = data.tech.families
     .map((family) => `<option value="${family.name}">${family.name}</option>`)
@@ -157,33 +144,21 @@ function initControls() {
   });
 }
 
-/**
- * Refresca el listado de tecnologías destacables según la familia elegida.
- *
- * @returns {void} No devuelve valor.
- */
 function refreshTechHighlightOptions() {
   const family = data.tech.families.find((item) => item.name === state.techFamily);
   techHighlightSelect.innerHTML = [
-    `<option value="__none__">Sin destacar</option>`,
+    `<option value="__none__">None</option>`,
     ...family.technologies.map((tech) => `<option value="${tech}">${tech}</option>`),
   ].join("");
   techHighlightSelect.value = state.techHighlight;
 }
 
-/**
- * Prepara el SVG con márgenes y devuelve la capa de dibujo y medidas internas.
- *
- * @param {string} svgId Selector del SVG a inicializar.
- * @param {{top:number,right:number,bottom:number,left:number}} margin Márgenes del gráfico.
- * @returns {{ svg: any, g: any, innerWidth: number, innerHeight: number }} Elementos útiles para dibujar.
- */
 function baseSvgSetup(svgId, margin) {
   const svg = d3.select(svgId);
   svg.selectAll("*").remove();
 
   const rect = svg.node().getBoundingClientRect();
-  const width = Math.max(560, rect.width || 560);
+  const width = Math.max(370, rect.width);
   const height = rect.height || 380;
 
   svg.attr("viewBox", `0 0 ${width} ${height}`);
@@ -194,19 +169,8 @@ function baseSvgSetup(svgId, margin) {
   return { svg, g, innerWidth, innerHeight };
 }
 
-/**
- * Dibuja una leyenda con los colores asociados a cada serie.
- *
- * @param {any} g Contenedor SVG donde se añade la leyenda.
- * @param {string[]} items Etiquetas de la leyenda.
- * @param {(item: string) => string} colorFn Función de color por etiqueta.
- * @param {number} x Posición X del bloque de leyenda.
- * @param {number} y Posición Y del bloque de leyenda.
- * @param {number} maxWidth Ancho máximo disponible.
- * @returns {void} No devuelve valor.
- */
 function drawLegend(g, items, colorFn, x, y, maxWidth) {
-  const itemWidth = 170;
+  const itemWidth = 134;
   const itemHeight = 18;
   const columns = Math.max(1, Math.floor((maxWidth || itemWidth) / itemWidth));
   const legend = g.append("g").attr("class", "legend").attr("transform", `translate(${x},${y})`);
@@ -231,13 +195,8 @@ function drawLegend(g, items, colorFn, x, y, maxWidth) {
     .text((d) => d);
 }
 
-/**
- * Dibuja el gráfico de evolución por familias tecnológicas.
- *
- * @returns {void} No devuelve valor.
- */
 function drawTechChart() {
-  const margin = { top: 86, right: 30, bottom: 42, left: 64 };
+  const margin = { top: 108, right: 30, bottom: 42, left: 64 };
   const { g, innerWidth, innerHeight } = baseSvgSetup("#tech-chart", margin);
 
   const family = data.tech.families.find((item) => item.name === state.techFamily);
@@ -263,8 +222,8 @@ function drawTechChart() {
   g.append("g")
     .call(d3.axisLeft(y).ticks(6).tickFormat(d3.format(".0%")));
   g.append("g")
-    .attr("stroke", "#e5e7eb")
     .call(d3.axisLeft(y).ticks(6).tickSize(-innerWidth).tickFormat(""))
+    .attr("color", "#d5dce5")
     .select(".domain").remove();
 
   const line = d3.line()
@@ -296,16 +255,16 @@ function drawTechChart() {
     .attr("cy", (d) => y(d.share))
     .attr("r", 3)
     .append("title")
-    .text((d) => `${d.technology}\n${d.year}: ${fmtPct(d.share)} (${d.count.toLocaleString("es-ES")} de ${d.base.toLocaleString("es-ES")})`);
+    .text((d) => `${d.technology}\n${d.year}: ${fmtPct(d.share)} (${d.count.toLocaleString("en-US")} of ${d.base.toLocaleString("en-US")})`);
 
-  drawLegend(g, technologies, (tech) => techColors(tech), 0, -56, innerWidth);
+  drawLegend(g, technologies, (tech) => techColors(tech), 0, -76, innerWidth);
 
   g.append("text")
     .attr("x", innerWidth / 2)
     .attr("y", innerHeight + 34)
     .attr("text-anchor", "middle")
     .attr("fill", "#4b5563")
-    .text("Año de encuesta");
+    .text("Survey year");
 
   g.append("text")
     .attr("transform", "rotate(-90)")
@@ -313,7 +272,7 @@ function drawTechChart() {
     .attr("y", -44)
     .attr("text-anchor", "middle")
     .attr("fill", "#4b5563")
-    .text("Porcentaje sobre respuestas válidas");
+    .text("Share of valid answers");
 
   const deltas = technologies.map((technology) => {
     const start = records.find((r) => r.technology === technology && r.year === firstYear)?.share ?? 0;
@@ -322,55 +281,45 @@ function drawTechChart() {
   }).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 
   const topChange = deltas[0];
-  techSummary.textContent = `${state.techFamily}: mayor cambio absoluto en el periodo ${firstYear}-${lastYear}: ${topChange.technology} (${topChange.delta > 0 ? "+" : ""}${topChange.delta.toFixed(1)} pp).`;
+  techSummary.textContent = `${state.techFamily}: largest absolute change in ${firstYear}-${lastYear}: ${topChange.technology} (${topChange.delta > 0 ? "+" : ""}${topChange.delta.toFixed(1)} pp).`;
 }
 
-/**
- * Obtiene la configuración del gráfico trabajo/IA según la métrica elegida.
- *
- * @returns {object} Configuración con categorías, colores y registros.
- */
 function metricConfig() {
   if (state.workAiMetric === "remote") {
     return {
       records: data.remote,
       key: "mode",
-      categories: ["Remoto", "Híbrido", "Presencial"],
+      categories: ["Remote", "Hybrid", "In-person"],
       colors: workColors.remote,
-      title: "Distribución de modalidad de trabajo",
+      title: "Work arrangements",
     };
   }
   if (state.workAiMetric === "aiUsage") {
     return {
       records: data.aiUsage,
       key: "status",
-      categories: ["Usa IA", "No pero planea usar IA", "No y no planea usar IA"],
+      categories: ["Uses AI", "Plans to use AI", "No plans to use AI"],
       colors: workColors.aiUsage,
-      title: "Estado de adopción de IA",
+      title: "AI adoption",
     };
   }
   return {
     records: data.aiSentiment,
     key: "sentiment",
-    categories: ["Muy favorable", "Favorable", "Indiferente", "Desfavorable", "Muy desfavorable", "No sabe"],
+    categories: ["Very favorable", "Favorable", "Indifferent", "Unfavorable", "Very unfavorable", "Unsure"],
     colors: workColors.aiSentiment,
-    title: "Sentimiento frente al uso de IA",
+    title: "AI sentiment",
   };
 }
 
-/**
- * Dibuja el gráfico de barras apiladas sobre trabajo e IA.
- *
- * @returns {void} No devuelve valor.
- */
 function drawWorkAiChart() {
-  const margin = { top: 84, right: 30, bottom: 42, left: 64 };
+  const margin = { top: 108, right: 30, bottom: 42, left: 64 };
   const { g, innerWidth, innerHeight } = baseSvgSetup("#work-ai-chart", margin);
   const cfg = metricConfig();
   const years = Array.from(new Set(cfg.records.map((d) => d.year))).sort((a, b) => a - b);
 
   const rows = years.map((year) => {
-    const row = { year };
+    const row = { year, base: cfg.records.find(d => d.year === year).base };
     for (const category of cfg.categories) {
       const item = cfg.records.find((d) => d.year === year && d[cfg.key] === category);
       row[category] = item ? item.share : 0;
@@ -389,8 +338,8 @@ function drawWorkAiChart() {
   g.append("g")
     .call(d3.axisLeft(y).ticks(6).tickFormat(d3.format(".0%")));
   g.append("g")
-    .attr("stroke", "#e5e7eb")
     .call(d3.axisLeft(y).ticks(6).tickSize(-innerWidth).tickFormat(""))
+    .attr("color", "#d5dce5")
     .select(".domain").remove();
 
   g.selectAll("g.layer")
@@ -406,13 +355,13 @@ function drawWorkAiChart() {
     .attr("height", (d) => y(d[0]) - y(d[1]))
     .attr("width", x.bandwidth())
     .append("title")
-    .text((d) => `${d.data.year} · ${d.key}: ${fmtPct(d.data[d.key])}`);
+    .text((d) => `${d.data.year} · ${d.key}: ${fmtPct(d.data[d.key])} (n = ${d.data.base.toLocaleString("en-US")})`);
 
-  drawLegend(g, cfg.categories, (c) => cfg.colors[c], 0, -56, innerWidth);
+  drawLegend(g, cfg.categories, (c) => cfg.colors[c], 0, -76, innerWidth);
 
   g.append("text")
     .attr("x", innerWidth / 2)
-    .attr("y", -66)
+    .attr("y", -88)
     .attr("text-anchor", "middle")
     .attr("fill", "#1f2937")
     .style("font-size", "0.95rem")
@@ -422,44 +371,39 @@ function drawWorkAiChart() {
   const last = years[years.length - 1];
 
   if (state.workAiMetric === "remote") {
-    const start = cfg.records.find((d) => d.year === first && d.mode === "Remoto")?.share ?? 0;
-    const end = cfg.records.find((d) => d.year === last && d.mode === "Remoto")?.share ?? 0;
-    workAiSummary.textContent = `El trabajo remoto pasa de ${fmtPct(start)} (${first}) a ${fmtPct(end)} (${last}), manteniendo al híbrido como modalidad dominante.`;
+    const start = cfg.records.find((d) => d.year === first && d.mode === "Remote")?.share ?? 0;
+    const end = cfg.records.find((d) => d.year === last && d.mode === "Remote")?.share ?? 0;
+    workAiSummary.textContent = `Remote work went from ${fmtPct(start)} (${first}) to ${fmtPct(end)} (${last}).`;
   } else if (state.workAiMetric === "aiUsage") {
-    const start = cfg.records.find((d) => d.year === first && d.status === "Usa IA")?.share ?? 0;
-    const end = cfg.records.find((d) => d.year === last && d.status === "Usa IA")?.share ?? 0;
-    workAiSummary.textContent = `La adopción declarada de IA sube de ${fmtPct(start)} (${first}) a ${fmtPct(end)} (${last}).`;
+    const start = cfg.records.find((d) => d.year === first && d.status === "Uses AI")?.share ?? 0;
+    const end = cfg.records.find((d) => d.year === last && d.status === "Uses AI")?.share ?? 0;
+    workAiSummary.textContent = `Reported AI use rose from ${fmtPct(start)} (${first}) to ${fmtPct(end)} (${last}).`;
   } else {
-    const favorableStart = (cfg.records.find((d) => d.year === first && d.sentiment === "Muy favorable")?.share ?? 0)
+    const favorableStart = (cfg.records.find((d) => d.year === first && d.sentiment === "Very favorable")?.share ?? 0)
       + (cfg.records.find((d) => d.year === first && d.sentiment === "Favorable")?.share ?? 0);
-    const favorableEnd = (cfg.records.find((d) => d.year === last && d.sentiment === "Muy favorable")?.share ?? 0)
+    const favorableEnd = (cfg.records.find((d) => d.year === last && d.sentiment === "Very favorable")?.share ?? 0)
       + (cfg.records.find((d) => d.year === last && d.sentiment === "Favorable")?.share ?? 0);
-    workAiSummary.textContent = `El bloque favorable hacia IA pasa de ${fmtPct(favorableStart)} (${first}) a ${fmtPct(favorableEnd)} (${last}).`;
+    workAiSummary.textContent = `Favorable views of AI went from ${fmtPct(favorableStart)} (${first}) to ${fmtPct(favorableEnd)} (${last}).`;
   }
 }
 
-/**
- * Devuelve la configuración del gráfico de edad/experiencia.
- *
- * @returns {object} Configuración de series y resumen.
- */
 function careerMetricConfig() {
   if (state.careerMetric === "age") {
     return {
-      records: data.career.records.filter((row) => row.metric === "Edad"),
+      records: data.career.records.filter((row) => row.metric === "Age"),
       key: "band",
       series: data.career.ageBands,
-      title: "Evolución de la distribución por edad",
-      summary: "Cambio en el peso relativo del grupo joven frente al senior",
+      title: "Age distribution",
+      summary: "Age groups",
     };
   }
   if (state.careerMetric === "experience") {
     return {
-      records: data.career.records.filter((row) => row.metric === "Experiencia profesional"),
+      records: data.career.records.filter((row) => row.metric === "Professional experience"),
       key: "band",
       series: data.career.experienceBands,
-      title: "Evolución por tramos de experiencia profesional",
-      summary: "Cambio en el peso de perfiles junior y senior",
+      title: "Experience distribution",
+      summary: "Experience groups",
     };
   }
   return {
@@ -469,18 +413,13 @@ function careerMetricConfig() {
     })),
     key: "band",
     series: data.career.experienceBands,
-    title: "Uso declarado de IA por experiencia (2023-2025)",
-    summary: "Comparación de adopción de IA entre niveles de experiencia",
+    title: "AI use by experience",
+    summary: "AI use",
   };
 }
 
-/**
- * Dibuja el gráfico de evolución por edad, experiencia y uso de IA.
- *
- * @returns {void} No devuelve valor.
- */
 function drawCareerChart() {
-  const margin = { top: 84, right: 30, bottom: 42, left: 64 };
+  const margin = { top: 108, right: 30, bottom: 42, left: 64 };
   const { g, innerWidth, innerHeight } = baseSvgSetup("#career-chart", margin);
   const cfg = careerMetricConfig();
   const years = Array.from(new Set(cfg.records.map((row) => row.year))).sort((a, b) => a - b);
@@ -504,8 +443,8 @@ function drawCareerChart() {
   g.append("g")
     .call(d3.axisLeft(y).ticks(6).tickFormat(d3.format(".0%")));
   g.append("g")
-    .attr("stroke", "#e5e7eb")
     .call(d3.axisLeft(y).ticks(6).tickSize(-innerWidth).tickFormat(""))
+    .attr("color", "#d5dce5")
     .select(".domain").remove();
 
   const line = d3.line()
@@ -534,39 +473,34 @@ function drawCareerChart() {
     .attr("cy", (d) => y(d.share))
     .attr("r", 3)
     .append("title")
-    .text((d) => `${d.band}\n${d.year}: ${fmtPct(d.share)} (${d.count.toLocaleString("es-ES")} de ${d.base.toLocaleString("es-ES")})`);
+    .text((d) => `${d.band}\n${d.year}: ${fmtPct(d.share)} (${d.count.toLocaleString("en-US")} of ${d.base.toLocaleString("en-US")})`);
 
-  drawLegend(g, cfg.series, (band) => careerColors(band), 0, -56, innerWidth);
+  drawLegend(g, cfg.series, (band) => careerColors(band), 0, -76, innerWidth);
 
   g.append("text")
     .attr("x", innerWidth / 2)
-    .attr("y", -66)
+    .attr("y", -88)
     .attr("text-anchor", "middle")
     .attr("fill", "#1f2937")
     .style("font-size", "0.95rem")
     .text(cfg.title);
 
-  const lowBand = state.careerMetric === "age" ? "18-24" : "0-2 años";
-  const highBand = state.careerMetric === "age" ? "35-44" : "15+ años";
+  const lowBand = state.careerMetric === "age" ? "18-24" : "0-2 years";
+  const highBand = state.careerMetric === "age" ? "35-44" : "15+ years";
   const lowStart = cfg.records.find((d) => d.year === firstYear && d[cfg.key] === lowBand)?.share ?? 0;
   const lowEnd = cfg.records.find((d) => d.year === lastYear && d[cfg.key] === lowBand)?.share ?? 0;
   const highStart = cfg.records.find((d) => d.year === firstYear && d[cfg.key] === highBand)?.share ?? 0;
   const highEnd = cfg.records.find((d) => d.year === lastYear && d[cfg.key] === highBand)?.share ?? 0;
 
   if (isAiExperience) {
-    careerSummary.textContent = `Uso de IA: ${lowBand} pasa de ${fmtPct(lowStart)} (${firstYear}) a ${fmtPct(lowEnd)} (${lastYear}), mientras ${highBand} pasa de ${fmtPct(highStart)} a ${fmtPct(highEnd)}.`;
+    careerSummary.textContent = `AI use: ${lowBand} went from ${fmtPct(lowStart)} (${firstYear}) to ${fmtPct(lowEnd)} (${lastYear}), while ${highBand} went from ${fmtPct(highStart)} to ${fmtPct(highEnd)}.`;
   } else {
-    careerSummary.textContent = `${cfg.summary}: ${lowBand} cambia de ${fmtPct(lowStart)} (${firstYear}) a ${fmtPct(lowEnd)} (${lastYear}) y ${highBand} de ${fmtPct(highStart)} a ${fmtPct(highEnd)}.`;
+    careerSummary.textContent = `${cfg.summary}: ${lowBand} went from ${fmtPct(lowStart)} (${firstYear}) to ${fmtPct(lowEnd)} (${lastYear}) and ${highBand} from ${fmtPct(highStart)} to ${fmtPct(highEnd)}.`;
   }
 }
 
-/**
- * Dibuja el gráfico salarial por experiencia y país.
- *
- * @returns {void} No devuelve valor.
- */
 function drawSalaryChart() {
-  const margin = { top: 84, right: 30, bottom: 56, left: 72 };
+  const margin = { top: 108, right: 30, bottom: 56, left: 72 };
   const { g, innerWidth, innerHeight } = baseSvgSetup("#salary-chart", margin);
   const bands = data.salaryExperience.experienceBands;
   const records = data.salaryExperience.records.filter((row) => row.country === state.salaryCountry);
@@ -577,8 +511,8 @@ function drawSalaryChart() {
       .attr("x", innerWidth / 2)
       .attr("y", innerHeight / 2)
       .attr("text-anchor", "middle")
-      .text("No hay datos suficientes para la selección actual.");
-    salarySummary.textContent = "Selecciona otro país para ver la evolución salarial.";
+      .text("Insufficient data");
+    salarySummary.textContent = "Select another country to compare pay.";
     return;
   }
 
@@ -593,11 +527,11 @@ function drawSalaryChart() {
     ? d3.scaleLog().domain([1000, maxSalary * 1.12]).range([innerHeight, 0])
     : d3.scaleLinear().domain([0, maxSalary * 1.08]).range([innerHeight, 0]);
 
-  const lineColors = d3.scaleOrdinal().domain(years).range(["#1d4ed8", "#16a34a", "#db2777", "#ea580c", "#7c3aed", "#0f766e"]);
+  const lineColors = d3.scaleOrdinal().domain(years).range(["#1d4ed8", "#14853d", "#db2777", "#c44a08", "#7c3aed", "#0f766e"]);
 
   g.append("g")
     .attr("transform", `translate(0,${innerHeight})`)
-    .call(d3.axisBottom(x));
+    .call(d3.axisBottom(x).tickFormat(band => band.replace(" years", "")));
   g.append("g")
     .call(
       d3.axisLeft(y)
@@ -605,8 +539,8 @@ function drawSalaryChart() {
         .tickFormat((d) => fmtUsd.format(d)),
     );
   g.append("g")
-    .attr("stroke", "#e5e7eb")
     .call(d3.axisLeft(y).ticks(6).tickSize(-innerWidth).tickFormat(""))
+    .attr("color", "#d5dce5")
     .select(".domain").remove();
 
   const line = d3.line()
@@ -645,35 +579,30 @@ function drawSalaryChart() {
     .attr("r", 3.4)
     .append("title")
     .text((d) => `${d.year} · ${d.experienceBand}
-Mediana: ${fmtUsd.format(d.median)}
+Median: ${fmtUsd.format(d.median)}
 IQR: ${fmtUsd.format(d.p25)} - ${fmtUsd.format(d.p75)}
-Muestra: ${d.n.toLocaleString("es-ES")}`);
+Sample: ${d.n.toLocaleString("en-US")}`);
 
-  drawLegend(g, years.map(fmtYear), (year) => lineColors(+year), 0, -56, innerWidth);
+  drawLegend(g, years.map(fmtYear), (year) => lineColors(+year), 0, -76, innerWidth);
 
   g.append("text")
     .attr("x", innerWidth / 2)
     .attr("y", innerHeight + 45)
     .attr("text-anchor", "middle")
     .attr("fill", "#4b5563")
-    .text("Tramo de experiencia profesional");
+    .text("Years of experience");
 
   const latestYear = years[years.length - 1];
-  const low = records.find((d) => d.year === latestYear && d.experienceBand === "0-2 años");
-  const high = records.find((d) => d.year === latestYear && d.experienceBand === "15+ años");
+  const low = records.find((d) => d.year === latestYear && d.experienceBand === "0-2 years");
+  const high = records.find((d) => d.year === latestYear && d.experienceBand === "15+ years");
   if (low && high) {
     const ratio = high.median / low.median;
-    salarySummary.textContent = `${state.salaryCountry}: en ${latestYear}, la mediana salarial de 15+ años es ${ratio.toFixed(1)} veces la de 0-2 años.`;
+    salarySummary.textContent = `${state.salaryCountry}: in ${latestYear}, median pay for 15+ years was ${ratio.toFixed(1)} times that for 0-2 years.`;
   } else {
-    salarySummary.textContent = `${state.salaryCountry}: faltan tramos con muestra suficiente para el último año disponible.`;
+    salarySummary.textContent = `${state.salaryCountry}: some groups have too few responses in the latest year.`;
   }
 }
 
-/**
- * Renderiza todos los gráficos de la historia.
- *
- * @returns {void} No devuelve valor.
- */
 function renderAllCharts() {
   drawTechChart();
   drawWorkAiChart();
@@ -681,13 +610,6 @@ function renderAllCharts() {
   drawSalaryChart();
 }
 
-/**
- * Devuelve una versión diferida de una función para evitar renders excesivos.
- *
- * @param {Function} fn Función a ejecutar tras el retardo.
- * @param {number} wait Tiempo de espera en milisegundos.
- * @returns {Function} Función diferida.
- */
 function debounce(fn, wait = 150) {
   let timeout;
   return (...args) => {
@@ -698,13 +620,13 @@ function debounce(fn, wait = 150) {
 
 renderInsightCards();
 initControls();
-const controladorNavegacion = crearControladorNavegacion({
-  escenas: scenes,
-  botonesPagina: scenePages,
-  botonAnterior: scenePrevButton,
-  botonSiguiente: sceneNextButton,
+const navigation = createNavigation({
+  scenes,
+  pageButtons: scenePages,
+  previousButton: scenePrevButton,
+  nextButton: sceneNextButton,
   onSceneChange: () => window.requestAnimationFrame(renderAllCharts),
 });
-controladorNavegacion.marcarEscenasVisibles();
+navigation.showFirstScene();
 renderAllCharts();
 window.addEventListener("resize", debounce(renderAllCharts));

@@ -14,6 +14,8 @@ npm install --prefix "$deps" playwright@1.58.2 d3@7.9.0
 NODE_PATH="$deps/node_modules" node tests/dashboard.cjs
 ```
 
+Set `DASHBOARD_URL` to test a server at a project subpath, including the trailing slash.
+
 Set `CHROMIUM_PATH` to use an installed Chromium instead. Playwright serves D3
 locally at the CDN URL. This checks rendering independently of CDN availability.
 
