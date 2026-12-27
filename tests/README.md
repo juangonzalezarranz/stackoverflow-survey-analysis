@@ -1,16 +1,16 @@
 # Survey baseline
 
-From the repository root, install pandas and pytest in a Python environment and run
+From the repository root, run `python -m pip install -e ".[dev]"` in a Python 3.12 environment, then run
 `python -m pytest -q`. Only synthetic responses are processed. Source checks cover
 the presence of both CSV files for each year, including Git LFS pointers.
 
-For the dashboard, run `python -m http.server 8000 --bind 127.0.0.1`.
+For the dashboard, use Node.js 24 and npm. Run `python -m http.server 8000 --bind 127.0.0.1`.
 In another shell at the repository root, run the following commands.
 
 ```sh
 deps=$(mktemp -d)
 npm install --prefix "$deps" playwright@1.58.2 d3@7.9.0
-"$deps/node_modules/.bin/playwright" install chromium
+"$deps/node_modules/.bin/playwright" install --with-deps chromium
 NODE_PATH="$deps/node_modules" node tests/dashboard.cjs
 ```
 
@@ -18,6 +18,24 @@ Set `DASHBOARD_URL` to test a server at a project subpath, including the trailin
 
 Set `CHROMIUM_PATH` to use an installed Chromium instead. Playwright serves D3
 locally at the CDN URL. This checks rendering independently of CDN availability.
+
+On Ubuntu, `--with-deps` installs system libraries and may require sudo.
+Omit the installation line when using `CHROMIUM_PATH` with a working browser.
+
+## GitHub Actions
+
+Dashboard CI runs on pull requests targeting main and pushes to main.
+The Python job checks Ruff linting, formatting and pytest. The browser job
+serves the committed aggregate over loopback. Neither downloads LFS objects.
+The always-running `ci-gate` requires both jobs to succeed.
+
+To check the real inputs after the workflow lands on main, select
+**Actions → Verify full survey data → Run workflow** on main. This optional
+run downloads about 1.55 GB of LFS objects, verifies them, rebuilds the
+[outputs](../PIPELINE.md) and fails on tracked differences. Check LFS
+bandwidth before running it. Neither workflow deploys the site.
+
+## Dashboard expectations
 
 | Scene | Current behavior |
 | --- | --- |
