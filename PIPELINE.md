@@ -3,7 +3,7 @@
 The browser loads the committed `visualization-data.js` from the repository root.
 It needs access to D3 on jsDelivr. No Python environment or survey download is
 needed to view the dashboard. For a lightweight local copy, clone with
-`GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/juuaanCode/stackoverflow-survey-analysis.git`
+`GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/juangonzalezarranz/stackoverflow-survey-analysis.git`
 and serve the checkout root with any static web server.
 
 ## Full regeneration
