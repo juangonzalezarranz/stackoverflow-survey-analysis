@@ -1,6 +1,6 @@
 # Stack Overflow Developer Survey, 2020–2025
 
-**[Open the live dashboard](https://juuaancode.github.io/stackoverflow-survey-analysis/)**
+**[Open the live dashboard](https://juangonzalezarranz.github.io/stackoverflow-survey-analysis/)**
 
 Juan González Arranz created this academic data visualization project to explore
 424,980 survey responses across six years. Use the arrow buttons to move from
@@ -58,7 +58,7 @@ With Git and Python 3, run the following in a POSIX shell. Skipping Git LFS
 downloads keeps the large response files out of the demo.
 
 ```sh
-GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/juuaanCode/stackoverflow-survey-analysis.git
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/juangonzalezarranz/stackoverflow-survey-analysis.git
 cd stackoverflow-survey-analysis
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
